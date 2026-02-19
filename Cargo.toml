@@ -1,0 +1,21 @@
+[package]
+name = "turbo-b58"
+version = "0.1.0"
+edition = "2021"
+description = "A high-performance, zero-allocation, and portable Base58 codec."
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+
+[dev-dependencies]
+criterion = "0.5"
+bs58 = "0.5"
+base58 = "0.2"
+
+[[bench]]
+name = "encode_bench"
+harness = false
+
+[[bench]]
+name = "decode_bench"
+harness = false
