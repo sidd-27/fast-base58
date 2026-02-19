@@ -1,5 +1,5 @@
 use criterion::{black_box, criterion_group, criterion_main, Criterion};
-use turbo_b58::encode;
+use fast_b58::encode;
 use bs58;
 use base58::ToBase58;
 
@@ -8,7 +8,7 @@ fn bench_encode(c: &mut Criterion) {
     let mut output = [0u8; 128];
 
     let mut group_32 = c.benchmark_group("Encode 32 Bytes");
-    group_32.bench_function("turbo-b58", |b| {
+    group_32.bench_function("fast-b58", |b| {
         b.iter(|| {
             encode(black_box(&input_32), black_box(&mut output)).unwrap()
         })
@@ -27,7 +27,7 @@ fn bench_encode(c: &mut Criterion) {
 
     let input_small = b"Hello World!";
     let mut group_small = c.benchmark_group("Encode Small");
-    group_small.bench_function("turbo-b58", |b| {
+    group_small.bench_function("fast-b58", |b| {
         b.iter(|| {
             encode(black_box(input_small), black_box(&mut output)).unwrap()
         })

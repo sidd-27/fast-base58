@@ -117,39 +117,66 @@ pub fn encode_with_alphabet(input: &[u8], output: &mut [u8], alphabet: &Alphabet
 }
 
 #[inline(always)]
-fn encode_32_fast(input: &[u8; 32], output: &mut [u8], alphabet: &Alphabet) -> Result<usize> {
-    let mut limbs = [0u32; 8];
-    limbs[0] = u32::from_be_bytes(input[28..32].try_into().unwrap());
-    limbs[1] = u32::from_be_bytes(input[24..28].try_into().unwrap());
-    limbs[2] = u32::from_be_bytes(input[20..24].try_into().unwrap());
-    limbs[3] = u32::from_be_bytes(input[16..20].try_into().unwrap());
-    limbs[4] = u32::from_be_bytes(input[12..16].try_into().unwrap());
-    limbs[5] = u32::from_be_bytes(input[8..12].try_into().unwrap());
-    limbs[6] = u32::from_be_bytes(input[4..8].try_into().unwrap());
-    limbs[7] = u32::from_be_bytes(input[0..4].try_into().unwrap());
+pub fn encode_32_fast(input: &[u8; 32], output: &mut [u8], alphabet: &Alphabet) -> Result<usize> {
+    let zeroes = input.iter().take_while(|&&b| b == 0).count();
+
+    let mut limbs = [
+        u32::from_be_bytes(input[28..32].try_into().unwrap()),
+        u32::from_be_bytes(input[24..28].try_into().unwrap()),
+        u32::from_be_bytes(input[20..24].try_into().unwrap()),
+        u32::from_be_bytes(input[16..20].try_into().unwrap()),
+        u32::from_be_bytes(input[12..16].try_into().unwrap()),
+        u32::from_be_bytes(input[8..12].try_into().unwrap()),
+        u32::from_be_bytes(input[4..8].try_into().unwrap()),
+        u32::from_be_bytes(input[0..4].try_into().unwrap()),
+    ];
+
+    let mut num_limbs = 8;
+    while num_limbs > 0 && limbs[num_limbs - 1] == 0 {
+        num_limbs -= 1;
+    }
 
     let mut out_idx = output.len();
-    for _ in 0..44 {
+    
+    // Exact constant for ceil(2^64 / 58)
+    const MAGIC: u128 = 318047311615681925;
+
+    while num_limbs > 0 {
         let mut rem = 0u64;
-        let mut any = 0u32;
         
-        for i in (0..8).rev() {
+        for i in (0..num_limbs).rev() {
             let val = (rem << 32) | (limbs[i] as u64);
-            let q = (val / 58) as u32;
+            
+            // Barrett reduction perfectly replaces val / 58
+            let q = ((val as u128 * MAGIC) >> 64) as u32;
+            
+            // Wrapping subtraction perfectly replaces val % 58
+            rem = (val as u32).wrapping_sub(q.wrapping_mul(58)) as u64;
             limbs[i] = q;
-            rem = val % 58;
-            any |= q;
         }
         
-        if out_idx == 0 { return Err(Error::OutputBufferTooSmall); }
+        if out_idx == 0 { 
+            return Err(Error::OutputBufferTooSmall); 
+        }
         out_idx -= 1;
         output[out_idx] = alphabet.encode[rem as usize];
         
-        if any == 0 { break; }
+        while num_limbs > 0 && limbs[num_limbs - 1] == 0 {
+            num_limbs -= 1;
+        }
+    }
+
+    for _ in 0..zeroes {
+        if out_idx == 0 { 
+            return Err(Error::OutputBufferTooSmall); 
+        }
+        out_idx -= 1;
+        output[out_idx] = alphabet.encode[0];
     }
     
     let len = output.len() - out_idx;
     output.copy_within(out_idx.., 0);
+    
     Ok(len)
 }
 
@@ -175,6 +202,10 @@ pub fn decode_with_alphabet(input: &[u8], output: &mut [u8], alphabet: &Alphabet
             zeroes += (diff.trailing_zeros() / 8) as usize;
             break;
         }
+    }
+
+    while zeroes < input.len() && input[zeroes] == zero_byte {
+        zeroes += 1;
     }
 
     if zeroes == input.len() {

@@ -1,5 +1,5 @@
 [package]
-name = "turbo-b58"
+name = "fast-b58"
 version = "0.1.0"
 edition = "2021"
 description = "A high-performance, zero-allocation, and portable Base58 codec."
